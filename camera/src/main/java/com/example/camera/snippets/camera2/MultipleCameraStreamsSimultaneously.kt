@@ -22,7 +22,9 @@ import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.params.StreamConfigurationMap
 import android.media.ImageReader
+import android.util.DisplayMetrics
 import android.util.Size
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -128,26 +130,38 @@ private object MultipleCameraStreamsSnippets {
     // [END android_camera2_multiple_camera_streams_maximum_output_size]
 
     /**
-     * Returns the largest available output size that fits the screen, capped at 1080p.
-     * Supports the get_preview_output_sizes snippet. The page's own getPreviewOutputSize()
-     * sample stays on the guide page because it uses the deprecated Display.getRealSize().
+     * Returns the largest available PREVIEW size. For more information, see:
+     * https://d.android.com/reference/android/hardware/camera2/CameraDevice
      */
     fun <T> getPreviewOutputSize(
-        context: Context,
+        /**
+         * @@@ Bryan: add a comment about options for passing in `DisplayMetrics` above this code snippet. @@@
+         * @@@ Refer to `WindowManager.getCurrentWindowMetrics()` for >= API 30 and `Display.getRealSize()` for < API 30 @@@
+         */
+        metrics: DisplayMetrics,
         characteristics: CameraCharacteristics,
         targetClass: Class<T>,
         format: Int? = null
     ): Size {
-        val metrics = context.resources.displayMetrics
         val screenLong = max(metrics.widthPixels, metrics.heightPixels)
         val screenShort = min(metrics.widthPixels, metrics.heightPixels)
         val hdScreen = screenLong >= 1920 || screenShort >= 1080
         val maxLong = if (hdScreen) 1920 else screenLong
         val maxShort = if (hdScreen) 1080 else screenShort
 
-        val config = checkNotNull(
-            characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-        )
+        /**
+         * @@@ Bryan: In my opinion, the `assert()` calls and `!!` are not the right approach here. @@@
+         * @@@ I do not fully understand what this chunk of code does, but maybe returning `Size?` for this function would be safer. @@@
+         * @@@ Here is an updated version of this code. It might be a better place to start from: https://github.com/android/platform-samples/blob/main/samples/camera/camera2/src/main/java/com/example/platform/camera/common/CameraSizes.kt#L53-L81 @@@
+         */
+        // If image format is provided, use it to determine supported sizes; else use target class
+        val config = characteristics.get(
+            CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
+        )!!
+        if (format == null)
+            assert(StreamConfigurationMap.isOutputSupportedFor(targetClass))
+        else
+            assert(config.isOutputSupportedFor(format))
         val allSizes = if (format == null)
             config.getOutputSizes(targetClass) else config.getOutputSizes(format)
         return allSizes
@@ -187,7 +201,7 @@ private class MultipleStreamsActivity : Activity() {
         format: Int? = null
     ): Size =
         MultipleCameraStreamsSnippets.getPreviewOutputSize(
-            context,
+            context.resources.displayMetrics,
             characteristics,
             targetClass,
             format
