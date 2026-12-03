@@ -18,16 +18,21 @@ package com.example.camera.snippets.camera2
 
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.DynamicRangeProfiles
+import android.hardware.camera2.params.OutputConfiguration
+import android.hardware.camera2.params.SessionConfiguration
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.Handler
+import android.view.Surface
 import androidx.annotation.RequiresApi
+import java.util.concurrent.Executor
 
 private class HdrVideoCaptureSnippets(
     private val cameraManager: CameraManager
@@ -62,6 +67,68 @@ private class HdrVideoCaptureSnippets(
         return false
     }
     // [END android_camera2_hdr_video_capture_is_hlg_supported]
+
+    /**
+     * Creates a [CameraCaptureSession] with a dynamic range profile.
+     */
+    private fun setupSessionWithDynamicRangeProfile(
+        dynamicRange: Long,
+        device: CameraDevice,
+        targets: List<Surface>,
+        handler: Handler? = null,
+        stateCallback: CameraCaptureSession.StateCallback
+    ): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val outputConfigs = mutableListOf<OutputConfiguration>()
+            for (target in targets) {
+                val outputConfig = OutputConfiguration(target)
+                // sets the dynamic range profile, for example DynamicRangeProfiles.HLG10
+                outputConfig.setDynamicRangeProfile(dynamicRange)
+                outputConfigs.add(outputConfig)
+            }
+            device.createCaptureSessionByOutputConfigurations(
+                outputConfigs, stateCallback, handler
+            )
+            return true
+        } else {
+            device.createCaptureSession(targets, stateCallback, handler)
+            return false
+        }
+    }
+
+    /**
+     * @@@ Bryan: Updated text before this code snippet @@@
+     * After ensuring that your device supports HDR, set up your app to capture a raw HDR video stream from the camera.
+     * Use setDynamicRangeProfile() to provide the stream's OutputConfiguration with a device-supported HDR profile, which is then passed to the SessionConfiguration in order to create a capture session.
+     * See the list of supported HDR profiles.
+     */
+    // [START android_camera2_hdr_video_create_session]
+    /**
+     * Creates a [CameraCaptureSession] with a dynamic range profile.
+     */
+    @RequiresApi(api = 33)
+    private fun setupSessionWithDynamicRangeProfile(
+        dynamicRange: Long,
+        device: CameraDevice,
+        surfaces: List<Surface>,
+        executor: Executor,
+        stateCallback: CameraCaptureSession.StateCallback
+    ) {
+        val outputConfigurations = surfaces.map { surface ->
+            OutputConfiguration(surface).apply {
+                // sets the dynamic range profile, for example DynamicRangeProfiles.HLG10
+                dynamicRangeProfile = dynamicRange
+            }
+        }
+        val sessionConfiguration = SessionConfiguration(
+            SessionConfiguration.SESSION_REGULAR,
+            outputConfigurations,
+            executor,
+            stateCallback
+        )
+        device.createCaptureSession(sessionConfiguration)
+    }
+    // [END android_camera2_hdr_video_create_session]
 
     fun previewRequestSample(
         session: CameraCaptureSession,
