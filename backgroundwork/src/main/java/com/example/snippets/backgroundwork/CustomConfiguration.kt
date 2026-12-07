@@ -16,9 +16,26 @@
 
 package com.example.snippets.backgroundwork
 
+import android.app.Application
 import android.content.Context
 import androidx.work.Configuration
 import androidx.work.WorkManager
+
+/**
+ * @@@ Bryan: Update the paragraph before to: @@@
+ * Have your Application class implement the Configuration.Provider interface.
+ * When you need to use WorkManager, make sure to call the method WorkManager.getInstance(Context).
+ * When WorkManager is initialized, it will use your custom Configuration.
+ * You do not need to call WorkManager.initialize yourself.
+ */
+// [START android_background_custom_configuration_provider]
+class MyApplication() : Application(), Configuration.Provider {
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setMinimumLoggingLevel(android.util.Log.INFO)
+            .build()
+}
+// [END android_background_custom_configuration_provider]
 
 private fun Context.manualInitialization() {
     // [START android_background_custom_configuration_manual_init]
