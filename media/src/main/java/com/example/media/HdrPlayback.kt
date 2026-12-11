@@ -22,10 +22,28 @@ import android.media.MediaCodecList
 import android.media.MediaCrypto
 import android.media.MediaFormat
 import android.os.Build
+import android.view.Display
+import android.view.Display.HdrCapabilities.HDR_TYPE_HLG
 import android.view.Surface
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
 import java.util.Queue
+
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+private fun checkHdrSupport(display: Display) {
+    /**
+     * @@@ Bryan: update this line @@@
+     * From: "Use Display.getHdrCapabilities() to query..."
+     * To: "Use Display.Mode.getSupportedHdrTypes() to query a display’s HDR capabilities."
+     */
+    // [START android_media_hdr_playback_support]
+    // Check if display supports the HDR type
+    val capabilities = display.mode.supportedHdrTypes
+    if (!capabilities.contains(HDR_TYPE_HLG)) {
+        throw RuntimeException("Display does not support desired HDR type")
+    }
+    // [END android_media_hdr_playback_support]
+}
 
 @RequiresApi(Build.VERSION_CODES.Q)
 private fun mediaCodecHdrFlow(
